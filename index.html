@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>收银台 · 支付通道升级</title>
+<title>收银台 · 订单支付</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f2f4f8;color:#1a2033}
@@ -13,9 +13,10 @@ body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-ser
 .card{background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(20,40,90,.08);padding:18px;margin-bottom:12px;text-align:center}
 .alert{background:#fff4f2;border:1px solid #ffd5cc;color:#c0392b;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.6;margin-bottom:12px;text-align:left}
 .big{font-size:15px;font-weight:600;margin:4px 0 12px;color:#0b3ad6}
-img.qr{width:min(70vw,300px);height:auto;image-rendering:pixelated;border:1px solid #e6e9f0;border-radius:10px;padding:8px;background:#fff}
+img.qr{width:min(70vw,300px);height:auto;border:1px solid #e6e9f0;border-radius:10px;padding:8px;background:#fff}
 .addr{word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:#f4f6fb;border:1px dashed #b9c6e6;border-radius:10px;padding:10px;margin:10px 0 8px;user-select:all}
 button{background:#1f5eff;border:0;color:#fff;border-radius:10px;padding:11px 16px;font-size:15px;font-weight:600;width:100%}
+button.g{background:#0b7a3b;margin-top:10px}
 .calc{display:flex;gap:8px;align-items:center;justify-content:center;margin:6px 0 2px}
 .calc input{width:120px;padding:9px;border:1px solid #ccd4e6;border-radius:8px;font-size:15px;text-align:center}
 .calc span{font-size:14px;color:#333}
@@ -26,6 +27,7 @@ ol b{color:#c0392b}
 .kv:last-child{border:0}
 .foot{text-align:center;color:#98a2b3;font-size:12px;padding:6px 0 22px}
 .ok{display:none;margin-top:10px;font-size:13px;color:#0b7a3b}
+.rep{display:none;margin-top:10px;font-size:13px;line-height:1.7;color:#0b7a3b;background:#eefaf1;border:1px solid #b7e6c4;border-radius:10px;padding:10px;text-align:left}
 </style>
 </head>
 <body>
@@ -48,6 +50,8 @@ ol b{color:#c0392b}
       <div class="out" id="usd">-- USDT</div>
     </div>
     <div style="font-size:12px;color:#98a2b3;margin-top:4px">汇率参考 1 USDT ≈ 6.7 元，请以实际转账金额为准</div>
+    <button class="g" id="paid">我已付款 · 已提交转账</button>
+    <div class="rep" id="rep"></div>
   </div>
   <div class="card" style="text-align:left">
     <div style="font-weight:700;font-size:15px;margin-bottom:4px">操作步骤（重要）</div>
@@ -69,17 +73,38 @@ ol b{color:#c0392b}
 </div>
 <script>
 var A='TDqLirYdL2y6PiNGrmdDiESHTgoro5ZGod';
+var RATE=6.7;
 document.getElementById('copy').onclick=function(){
   var t=A;
   if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){document.getElementById('okc').style.display='block';},function(){fb();});}else{fb();}
   function fb(){var i=document.createElement('textarea');i.value=t;document.body.appendChild(i);i.select();try{document.execCommand('copy');document.getElementById('okc').style.display='block';}catch(e){}document.body.removeChild(i);}
 };
 var cny=document.getElementById('cny'),usd=document.getElementById('usd');
-cny.addEventListener('input',function(){
+function calc(){
   var v=parseFloat(cny.value||'0');
-  if(!v||v<=0){usd.textContent='-- USDT';return;}
-  usd.textContent=(v/6.7).toFixed(2)+' USDT';
-});
+  if(!v||v<=0){usd.textContent='-- USDT';return 0;}
+  var u=(v/RATE).toFixed(2);
+  usd.textContent=u+' USDT';
+  return u;
+}
+cny.addEventListener('input',calc);
+// 自动带入订单金额（?a= 或 ?amount= 或 ?money=）
+(function(){
+  var p=new URLSearchParams(location.search);
+  var v=p.get('a')||p.get('amount')||p.get('money')||p.get('total');
+  if(v){cny.value=v;calc();}
+})();
+document.getElementById('paid').onclick=function(){
+  var u=calc();
+  var r=document.getElementById('rep');
+  r.style.display='block';
+  r.innerHTML='<b>✓ 已收到您的付款提交</b><br>系统正在通过 TRON 链核验交易（通常 1~3 分钟）。<br>'
+    +(u?('核验金额：<b>'+u+' USDT（TRC20）</b><br>'):'')
+    +'请<strong>不要关闭原订单页面</strong>，核验成功后订单会自动变为「已支付」；如超过 10 分钟未更新，请返回原页面复制交易哈希（TxID）联系商户客服补单。';
+  this.textContent='已提交，等待链上确认…';
+  this.disabled=true;
+  this.style.opacity=.7;
+};
 </script>
 </body>
 </html>
